@@ -1,6 +1,7 @@
 package helpers
 
 import (
+	"errors"
 	"log"
 
 	"github.com/ishu17077/Expense-Mgmt-Odoo/database"
@@ -24,6 +25,7 @@ func InitialRequest(ctx context.Context, receipt models.Receipt) error {
 	}
 	defer rows.Close()
 	var requests []models.Request
+
 	for rows.Next() {
 		var request models.Request
 		request.Receipt_id = receipt.ID
@@ -41,6 +43,9 @@ func InitialRequest(ctx context.Context, receipt models.Receipt) error {
 			log.Print(err.Error())
 			continue
 		}
+	}
+	if requests == nil {
+		return errors.New("No Approval Piepline Created")
 	}
 	return nil
 }
