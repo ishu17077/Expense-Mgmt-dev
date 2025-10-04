@@ -19,7 +19,6 @@ func InitialRequest(ctx context.Context, receipt models.Receipt) error {
 	ORDER BY hierarchy LIMIT 1) AS first_approval_chain 
 	INNER JOIN approval_chain 
 	ON approval_chain.company_id = first_approval_chain.company_id
-	AND approval_chain.hierarchy = first_approval_chain.hierarchy
 	`, receipt.Company_id)
 	if err != nil {
 		return err

@@ -10,5 +10,5 @@ func employeeRoutes(incomingRoutes *gin.Engine) {
 	//TODO: Admin/Manager funcs
 	incomingRoutes.GET("/employees", controllers.GetEmployees())
 	incomingRoutes.POST("/employee", controllers.CreateEmployee())
-	incomingRoutes.PATCH("/employee", controllers.UpdateEmployee())
+	// incomingRoutes.PATCH("/employee", controllers.UpdateEmployee())
 }

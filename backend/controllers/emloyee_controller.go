@@ -65,6 +65,9 @@ func GetEmployees() gin.HandlerFunc {
 			}
 			employees = append(employees, employee)
 		}
+		if employees == nil {
+			c.JSON(http.StatusOK, []any{})
+		}
 
 		c.JSON(http.StatusOK, employees)
 	}
@@ -99,5 +102,3 @@ func CreateEmployee() gin.HandlerFunc {
 		c.JSON(http.StatusOK, gin.H{"insertedId": insertedId})
 	}
 }
-
-
