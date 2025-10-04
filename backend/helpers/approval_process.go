@@ -10,6 +10,7 @@ import (
 )
 
 func InitialRequest(ctx context.Context, receipt models.Receipt) error {
+	//TODO: Redo Impl
 	rows, err := database.DB.QueryContext(ctx,
 		`SELECT approval_chain.* 
 	FROM  (SELECT * 

@@ -13,7 +13,7 @@ type Receipt struct {
 	Amount        *float32   `json:"amount" validate:"required"`
 	Status        string     `json:"status"`
 	Currency_code *string    `json:"currency_code" validate:"required"`
-	Created_at    time.Time  `json:"created_at"`
-	Updated_at    time.Time  `json:"updated_at"`
-	Approved      bool       `json:"approved"`
+	Approved   bool      `json:"approved"`
+	Created_at time.Time `json:"created_at"`
+	Updated_at time.Time `json:"updated_at"`
 }
