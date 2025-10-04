@@ -2,7 +2,7 @@ import { GenerativeModel, GoogleGenerativeAI, Part } from '@google/generative-ai
 import * as fs from 'fs';
 import { json } from 'zod';
 const GEMINI_API_KEY = "AIzaSyB_YKGXMJI-v-Th_4P2ZDwr7pfSf4PM6nc"
-const MODEL = 'gemini-pro-vision';
+const MODEL = 'gemini-2.5-flash';
 export default class OCRFunctions {
     private readonly genAi: GoogleGenerativeAI
     private readonly model: GenerativeModel
