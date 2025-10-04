@@ -3,8 +3,8 @@ package models
 import "time"
 
 type Admin struct {
-	ID         string    `json:"id"`
-	CompanyID  string    `json:"company_id" validate:"required"`
+	ID         int       `json:"id"`
+	Company_id int       `json:"company_id" validate:"required"`
 	Name       *string   `json:"name" validate:"required"`
 	Email      *string   `json:"email" validate:"required,email"`
 	Created_at time.Time `json:"created_at"`
