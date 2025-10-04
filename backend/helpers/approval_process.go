@@ -45,4 +45,7 @@ func InitialRequest(ctx context.Context, receipt models.Receipt) error {
 	return nil
 }
 
-func OnApproval() {}
+// TODO: Impl
+func OnApproval() {
+
+}
