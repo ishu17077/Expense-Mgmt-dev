@@ -66,7 +66,7 @@ export function SignupForm({
       );
 
       if (success) {
-        router.push("/dashboard");
+        router.push("/dashboard/admin");
       } else {
         setFormError(message || "Signup failed. Please try again.");
       }

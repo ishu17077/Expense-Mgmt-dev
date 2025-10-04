@@ -53,7 +53,7 @@ export function LoginForm({
     try {
       const { success, message } = await signIn(values.email, values.password);
       if (success) {
-        router.push("/dashboard");
+        router.push("/dashboard/admin");
       } else {
         setFormError(message || "Login failed. Please try again.");
       }
