@@ -47,11 +47,11 @@ export default class OCRFunctions {
             // 5. Extract and parse the JSON response
             const rawJson = response.text();
             if (!rawJson) {
-                console.error('⚠️ Gemini returned an empty response.');
+                console.error('Empty response');
                 return null;
             }
 
-            console.log('✅ Received raw response from Gemini.');
+            console.log('Receobed Response');
             // Clean the response: Gemini sometimes wraps JSON in ```json ... ```
             const cleanedJson = rawJson.replace(/```json\n|```/g, '').trim();
 
@@ -60,7 +60,7 @@ export default class OCRFunctions {
             return parsedJSON;
 
         } catch (error) {
-            console.error('❌ ERROR extracting data:', error);
+            console.error('Res Failed:', error);
             return null;
         }
     }
