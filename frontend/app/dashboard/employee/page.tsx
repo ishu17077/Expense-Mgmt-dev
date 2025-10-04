@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Upload, Camera } from "lucide-react";
+import Dialog from "@/components/ui/dialog";
 
 interface Expense {
   id: string;
@@ -26,6 +27,7 @@ interface Expense {
 }
 
 export default function ExpensesUpload() {
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [expenses, setExpenses] = useState<Expense[]>([
     {
       id: "1",
@@ -131,7 +133,12 @@ export default function ExpensesUpload() {
     <div className="space-y-6 p-6">
       {/* Header */}
       <div>
-        <h1 className="text-3xl font-bold">Upload</h1>
+        <div className="flex items-center justify-between">
+          <h1 className="text-3xl font-bold">Upload</h1>
+          <div>
+            <Button onClick={() => setIsDialogOpen(true)}>Add</Button>
+          </div>
+        </div>
       </div>
 
       {/* Stats Cards */}
@@ -163,7 +170,7 @@ export default function ExpensesUpload() {
 
       <div className="border-t border-gray-200 my-4"></div>
 
-      {/* Upload Options */}
+      {/* Upload Options (page fallback) */}
       <div className="flex flex-col sm:flex-row gap-4 mb-6">
         <div className="flex-1">
           <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-gray-300 rounded-lg cursor-pointer bg-gray-50 hover:bg-gray-100">
@@ -195,6 +202,47 @@ export default function ExpensesUpload() {
           </Button>
         </div>
       </div>
+
+      {/* Dialog with upload options (opens when Add clicked) */}
+      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen} title="Add Expense">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="flex flex-col items-center justify-center w-full h-40 border-2 border-dashed border-gray-300 rounded-lg cursor-pointer bg-gray-50 hover:bg-gray-100">
+              <div className="flex flex-col items-center justify-center pt-5 pb-6">
+                <Upload className="w-8 h-8 mb-2 text-gray-500" />
+                <p className="mb-1 text-sm text-gray-500">
+                  <span className="font-semibold">Upload Receipt</span>
+                </p>
+                <p className="text-xs text-gray-500">PNG, JPG, PDF up to 10MB</p>
+              </div>
+              <input
+                type="file"
+                className="hidden"
+                accept=".png,.jpg,.jpeg,.pdf"
+                onChange={(e) => {
+                  handleFileUpload(e);
+                  setIsDialogOpen(false);
+                }}
+              />
+            </label>
+          </div>
+
+          <div>
+            <Button
+              onClick={() => {
+                handleTakePhoto();
+                setIsDialogOpen(false);
+              }}
+              className="w-full h-40 flex flex-col gap-2 bg-white border-2 border-dashed border-gray-300 hover:bg-gray-50 text-gray-700"
+              variant="outline"
+            >
+              <Camera className="w-8 h-8" />
+              <span className="font-semibold">Take Photo</span>
+              <span className="text-xs">Use camera to capture receipt</span>
+            </Button>
+          </div>
+        </div>
+      </Dialog>
 
       {/* Employee Expenses Table */}
       <div>
