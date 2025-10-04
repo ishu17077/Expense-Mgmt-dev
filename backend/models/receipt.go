@@ -15,4 +15,5 @@ type Receipt struct {
 	Currency_code *string    `json:"currency_code" validate:"required"`
 	Created_at    time.Time  `json:"created_at"`
 	Updated_at    time.Time  `json:"updated_at"`
+	Approved      bool       `json:"approved"`
 }
