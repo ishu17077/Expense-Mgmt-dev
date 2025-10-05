@@ -18,6 +18,14 @@ func (accessLevel Status) ToString() *string {
 	return &accessLevelStrings[accessLevel]
 }
 
+func StatusParser(status string) Status {
+	c, ok := statusMap[status]
+	if !ok {
+		return Status(Pending)
+	}
+	return c
+}
+
 const (
 	// Admin AccessLevel = iota
 	Pending AccessLevel = iota

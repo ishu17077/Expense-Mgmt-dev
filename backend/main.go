@@ -1,10 +1,11 @@
- package main
+package main
 
 import (
 	"github.com/gin-gonic/gin"
 )
 
 func main() {
+	//TODO: Impl LogFile
 	router := gin.New()
 	//TODO: Impl Logger
 	router.Use(gin.Logger())
@@ -13,4 +14,3 @@ func main() {
 	router.Run(":8080")
 
 }
-

@@ -17,17 +17,17 @@ import (
 var validate *validator.Validate = validator.New()
 
 // @ishu17077 @depricated This should be changed
-const userId = ""
+const employee_id = ""
 const companyId = ""
 
 func GetEmployee() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		//TODO: Impl
-		// userId := c.GetString("user_id")
+		// employeeId := c.GetString("employee_id")
 		// companyId := c.GetString("company_id")
 
-		row := database.DB.QueryRowContext(ctx, "SELECT * FROM employees WHERE company_id = $1 AND employee_id = $2", userId, companyId)
+		row := database.DB.QueryRowContext(ctx, "SELECT * FROM employees WHERE company_id = $1 AND employee_id = $2", companyId, employee_id)
 		defer cancel()
 		if row.Err() != nil {
 			log.Print(row.Err().Error())
