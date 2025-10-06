@@ -11,31 +11,30 @@ func init() {
 	}
 }
 
-func (accessLevel Status) ToString() *string {
-	if int(accessLevel) < 0 && int(accessLevel) >= len(accessLevelStrings) {
+func (status Status) ToString() *string {
+	if int(status) < 0 && int(status) >= len(accessLevelStrings) {
 		return nil
 	}
-	return &accessLevelStrings[accessLevel]
+	return &accessLevelStrings[status]
 }
 
 func StatusParser(status string) Status {
 	c, ok := statusMap[status]
 	if !ok {
-		return Status(Pending)
+		return Status(PENDING)
 	}
 	return c
 }
 
 const (
-	// Admin AccessLevel = iota
-	Pending AccessLevel = iota
-	Rejected
-	Accepted
+	PENDING AccessLevel = iota
+	REJECTED
+	ACCEPTED
 )
 
 var statusStrings = []string{
 	// "Admin",
-	"Pending",
-	"Rejected",
-	"Accepted",
+	"PENDING",
+	"REJECTED",
+	"ACCEPTED",
 }

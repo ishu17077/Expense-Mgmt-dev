@@ -6,6 +6,8 @@ type ApprovalChain struct {
 	ID            int       `json:"id"`
 	Chain_context *string   `json:"chain_context"`
 	Is_active     bool      `json:"is_active"`
+	Amount_min    float32   `json:"amount_min"`
+	Amount_max    float32   `json:"amount_max"`
 	Company_id    int       `json:"company_id" validate:"required"`
 	Created_at    time.Time `json:"created_at"`
 	Updated_at    time.Time `json:"updated_at"`
@@ -32,4 +34,9 @@ type ApprovalRules struct {
 	Logical_operator    string    `json:"logical_operator"`
 	Created_at          time.Time `json:"created_at"`
 	Updated_at          time.Time `json:"updated_at"`
+}
+
+type StepApprover struct {
+	Step_id       int     `json:"step_id" validate:"required"`
+	Required_role *string `json:"required_role" validate:"required"`
 }

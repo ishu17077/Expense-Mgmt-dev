@@ -12,18 +12,25 @@ import (
 func InitialRequest(ctx context.Context, receipt models.Receipt) error {
 	//TODO: Redo Impl
 	rows, err := database.DB.QueryContext(ctx,
-		`SELECT approval_chain.* 
-	FROM  (SELECT * 
-	FROM approval_chain 
-	WHERE company_id = $1 
-	ORDER BY hierarchy LIMIT 1) AS first_approval_chain 
-	INNER JOIN approval_chain 
-	ON approval_chain.company_id = first_approval_chain.company_id
-	`, receipt.Company_id)
+		`WITH selected_chain AS (SELECT * FROM approval_chains
+			WHERE company_id = $1
+			AND $2 >= amount_min
+			AND ($2 <= amount_max OR amount_max IS NULL) LIMIT 1)
+            SELECT
+                ac.*,
+                asteps.*
+            FROM approval_chains AS ac
+                INNER JOIN approval_steps AS asteps
+                    ON ac.id = asteps.chain_id
+                INNER JOIN approval_rules AS ar
+                    ON asteps.id = ar.step_id
+            WHERE ac.id = (SELECT id FROM selected_chain)
+            ORDER BY asteps.is_first_step DESC
+            LIMIT 1;`, receipt.Company_id, *receipt.Amount)
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
+
 	var requests []models.Request
 
 	for rows.Next() {

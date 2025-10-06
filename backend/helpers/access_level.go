@@ -21,25 +21,26 @@ func (accessLevel AccessLevel) ToString() *string {
 func AccessLevelParser(accessLevel string) AccessLevel {
 	c, ok := accessLevelMap[accessLevel]
 	if !ok {
-		return Employee
+		return EMPLOYEE
 	}
 	return c
 }
 
 const (
-	Employee AccessLevel = iota
-	Manager
-	Finance
+	ADMIN AccessLevel = iota
+	EMPLOYEE
+	MANAGER
+	FINANCE
 	CFO
-	Director
+	DIRECTOR
 )
 
 // ! Rem all enums are in uppercase
 var accessLevelStrings = []string{
-	// "Admin",
-	"Employee",
-	"Manager",
-	"Finance",
+	"ADMIN",
+	"EMPLOYEE",
+	"MANAGER",
+	"FINANCE",
 	"CFO",
-	"Director",
+	"DIRECTOR",
 }
