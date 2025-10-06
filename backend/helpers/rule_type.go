@@ -1,5 +1,7 @@
 package helpers
 
+import "strings"
+
 type RuleType int
 
 var ruleTypeMap map[string]RuleType
@@ -18,8 +20,9 @@ func (ruleType RuleType) ToString() string {
 	return accessLevelStrings[ruleType]
 }
 
-func RuleTypeParser(status string) Status {
-	c, ok := statusMap[status]
+func RuleTypeParser(ruleType string) Status {
+	ruleType = strings.ToUpper(ruleType)
+	c, ok := statusMap[ruleType]
 	if !ok {
 		return Status(PENDING)
 	}
@@ -30,10 +33,12 @@ const (
 	PERCENTAGE_OF_GROUP RuleType = iota
 	MINIMUM_COUNT
 	ROLE_OVERRIDE
+	EMPLOYEE_OVERRIDE
 )
 
 var stringRuleType []string = []string{
 	"PERCENTAGE_OF_GROUP",
 	"MINIMUM_COUNT",
 	"ROLE_OVERRIDE",
+	"EMPLOYEE_OVERRIDE",
 }

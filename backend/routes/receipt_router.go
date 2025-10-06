@@ -5,7 +5,7 @@ import (
 	"github.com/ishu17077/Expense-Mgmt-Odoo/controllers"
 )
 
-func receiptRoutes(incomingRoutes *gin.Engine) {
+func ReceiptRoutes(incomingRoutes *gin.Engine) {
 	incomingRoutes.GET("/receipts", controllers.GetReceipts())
 	incomingRoutes.GET("/receipts/:receipt_id", controllers.GetReceipt())
 	incomingRoutes.POST("/receipts", controllers.CreateReceipt())

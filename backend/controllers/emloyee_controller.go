@@ -4,7 +4,6 @@ import (
 	"context"
 	"log"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -35,7 +34,7 @@ func GetEmployee() gin.HandlerFunc {
 			return
 		}
 		var employee models.Employee
-		if err := row.Scan(&employee.ID, &employee.Name, &employee.Email, nil, &employee.Company_id, &employee.Designation, &employee.Access_level); err != nil {
+		if err := row.Scan(&employee.ID, &employee.Name, &employee.Email, nil, &employee.Company_id, &employee.Designation, &employee.Role); err != nil {
 			log.Print(err.Error())
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Internal Server error"})
 			return
@@ -59,7 +58,7 @@ func GetEmployees() gin.HandlerFunc {
 		var employees []models.Employee
 		for rows.Next() {
 			var employee models.Employee
-			if err := rows.Scan(&employee.ID, &employee.Name, &employee.Email, nil, &employee.Company_id, &employee.Designation, &employee.Access_level); err != nil {
+			if err := rows.Scan(&employee.ID, &employee.Name, &employee.Email, nil, &employee.Company_id, &employee.Designation, &employee.Role); err != nil {
 				log.Print(err.Error())
 				continue
 			}
@@ -87,14 +86,14 @@ func CreateEmployee() gin.HandlerFunc {
 			return
 		}
 		//! May introduce initialization to employee if unknown type is provided
-		employee.Access_level = helpers.AccessLevelParser(*employee.Access_level).ToString()
+		employee.Role = helpers.RoleParser(*employee.Role).ToString()
 		employee.Created_at, _ = time.Parse(time.RFC3339, time.Now().Format(time.RFC3339))
 		employee.Updated_at, _ = time.Parse(time.RFC3339, time.Now().Format(time.RFC3339))
 
 		var insertedId string
 		err := database.DB.QueryRowContext(ctx, `INSERT INTO employees(name, email, company_id, designation, access_level, created_at, updated_at) 
 		VALUES($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-			*employee.Name, *employee.Email, *employee.Company_id, *employee.Designation, strings.ToUpper(*employee.Access_level), employee.Created_at, employee.Updated_at).Scan(&insertedId)
+			*employee.Name, *employee.Email, *employee.Company_id, *employee.Designation, *employee.Role, employee.Created_at, employee.Updated_at).Scan(&insertedId)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Internal server error"})
 			return

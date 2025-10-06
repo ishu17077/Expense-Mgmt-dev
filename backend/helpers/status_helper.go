@@ -1,5 +1,7 @@
 package helpers
 
+import "strings"
+
 type Status int
 
 var statusMap map[string]Status
@@ -19,6 +21,7 @@ func (status Status) ToString() *string {
 }
 
 func StatusParser(status string) Status {
+	status = strings.ToUpper(status)
 	c, ok := statusMap[status]
 	if !ok {
 		return Status(PENDING)

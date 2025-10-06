@@ -1,5 +1,7 @@
 package helpers
 
+import "strings"
+
 type CurrencyCode int
 
 type Currency struct {
@@ -21,6 +23,7 @@ func init() {
 }
 
 func CurrencyParser(currencyCode string) *Currency {
+	currencyCode = strings.ToUpper(currencyCode)
 	c, ok := currencyMap[currencyCode]
 	if !ok {
 		return nil

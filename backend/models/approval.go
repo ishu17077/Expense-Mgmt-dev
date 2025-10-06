@@ -38,5 +38,5 @@ type ApprovalRules struct {
 
 type StepApprover struct {
 	Step_id       int     `json:"step_id" validate:"required"`
-	Required_role *string `json:"required_role" validate:"required"`
+	Required_role *string `json:"required_role" validate:"required"` //? from roles
 }

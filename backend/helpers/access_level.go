@@ -1,5 +1,7 @@
 package helpers
 
+import "strings"
+
 type AccessLevel int
 
 var accessLevelMap map[string]AccessLevel
@@ -18,7 +20,8 @@ func (accessLevel AccessLevel) ToString() *string {
 	return &accessLevelStrings[accessLevel]
 }
 
-func AccessLevelParser(accessLevel string) AccessLevel {
+func RoleParser(accessLevel string) AccessLevel {
+	accessLevel = strings.ToUpper(accessLevel)
 	c, ok := accessLevelMap[accessLevel]
 	if !ok {
 		return EMPLOYEE
