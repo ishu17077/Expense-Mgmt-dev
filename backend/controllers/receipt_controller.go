@@ -67,7 +67,7 @@ func GetReceipt() gin.HandlerFunc {
 
 func CreateReceipt() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		var ctx, cancel = context.WithTimeout(context.Background(), 15*time.Second)
+		var ctx, cancel = context.WithTimeout(context.Background(), 20*time.Second)
 		var receipt models.Receipt
 		defer cancel()
 		if err := c.BindJSON(&receipt); err != nil {
@@ -104,7 +104,7 @@ func CreateReceipt() gin.HandlerFunc {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Error inserting item"})
 			return
 		}
-		if err := helpers.InitialRequest(ctx, receipt); err != nil {
+		if err := helpers.InitialRequest(&ctx, receipt); err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to initialize request"})
 			return
 		}
