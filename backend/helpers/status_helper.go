@@ -24,13 +24,13 @@ func StatusParser(status string) Status {
 	status = strings.ToUpper(status)
 	c, ok := statusMap[status]
 	if !ok {
-		return Status(PENDING)
+		return PENDING
 	}
 	return c
 }
 
 const (
-	PENDING AccessLevel = iota
+	PENDING Status = iota
 	REJECTED
 	APPROVED
 )

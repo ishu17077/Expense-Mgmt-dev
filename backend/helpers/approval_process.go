@@ -1,7 +1,6 @@
 package helpers
 
 import (
-	"database/sql"
 	"errors"
 	"log"
 	"time"
@@ -86,7 +85,7 @@ func InitialRequest(ctx *context.Context, receipt models.Receipt) error {
 		request.Updated_at = nowTime
 		requests = append(requests, request)
 	}
-	txn, err := database.DB.BeginTx(*ctx, &sql.TxOptions{})
+	txn, err := database.DB.BeginTx(*ctx, nil)
 
 	if err != nil {
 		log.Println("Error executing transaction for requests")
@@ -95,29 +94,76 @@ func InitialRequest(ctx *context.Context, receipt models.Receipt) error {
 	}
 
 	for _, request := range requests {
-		_, err := txn.ExecContext(*ctx, "INSERT INTO requests(\"to\", status, receipt_id, company_id) VALUES($1, $2, $3, $4)", *request.To, request.Status, request.Receipt_id, request.Company_id)
-		if err != nil {
-			log.Print(err.Error())
-			continue
-		}
+		_, _ = txn.ExecContext(*ctx, "INSERT INTO requests(\"to\", status, receipt_id, company_id) VALUES($1, $2, $3, $4)", *request.To, request.Status, request.Receipt_id, request.Company_id)
 	}
-
+	if err = txn.Commit(); err != nil {
+		log.Print(err.Error())
+		return err
+	}
 	if requests == nil {
-		return errors.New("No Approval Piepline Created")
+		return errors.New("No Approval Piepline Found")
 	}
 	return nil
 }
 
 // TODO: Impl
 func ReceiptNextStep(ctx *context.Context, receipt models.Receipt) error {
-	var requests []models.Request
-	rows, err := database.DB.Exec("SELECT * FROM requests WHERE company_id = $1 AND step_id = $2", receipt.Company_id, receipt.Current_step_id)
 
+	txn, err := database.DB.BeginTx(*ctx, nil)
 	if err != nil {
+		log.Printf("Failed to initialize transaction in receipt next step")
+	}
+
+	requestRows, _ := txn.QueryContext(*ctx, `SELECT * FROM requests WHERE company_id = $1 AND receipt_id = $3 AND step_id = $2`, receipt.ID, receipt.Company_id, receipt.Current_step_id)
+	apMixed := txn.QueryRowContext(*ctx, `SELECT  ac.*, ast.*, ar.* 
+	FROM approval_rules 
+	INNER JOIN public.approval_steps ast 
+		ON ast.id = approval_rules.step_id 
+	INNER JOIN approval_chains ac 
+		ON ac.id = ast.chain_id 
+	INNER JOIN public.approval_rules ar
+		ON ast.id = ar.step_id 
+	WHERE ast.id = $1 AND ac.is_active = TRUE`, receipt.Current_step_id)
+
+	if err := txn.Commit(); err != nil {
 		return err
 	}
 
-	
+	var apChain models.ApprovalChain
+	var apSteps models.ApprovalSteps
+	var apRules models.ApprovalRules
+
+	if err := apMixed.Scan(&apChain.ID, &apChain.Company_id, &apChain.Chain_context, &apChain.Is_active,
+		&apChain.Updated_at, &apChain.Created_at, &apChain.Amount_min, &apChain.Amount_max,
+		&apSteps.ID, &apSteps.Chain_id, &apSteps.Is_first_step, &apSteps.Next_step_id,
+		&apSteps.Description, &apSteps.Updated_at, &apSteps.Created_at,
+		&apRules.ID, &apRules.Step_id, &apRules.Rule_type, &apRules.Required_percentage, &apRules.Required_count,
+		&apRules.Required_role, &apRules.Logical_operator, &apRules.Created_at, &apRules.Updated_at); err != nil {
+		return err
+	}
+
+	var pR uint16 = 0 //? Pending Requests
+	var aR uint16 = 0 //? Approved Requests
+	var rR uint16 = 0
+	var requests []models.Request
+	for requestRows.Next() {
+		var request models.Request
+		if err := requestRows.Scan(&request.ID, &request.To, &request.Status, &request.Receipt_id, &request.Created_at, &request.Updated_at); err != nil {
+			log.Print(err.Error())
+			continue
+		}
+		//TODO: IMPL
+		switch StatusParser(request.Status) {
+		case PENDING:
+			pR++
+		case REJECTED:
+			rR++
+		case APPROVED:
+			aR++
+		}
+		requests = append(requests, request)
+	}
+
 	return nil
 }
 

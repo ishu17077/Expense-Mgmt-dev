@@ -92,7 +92,7 @@ func CreateReceipt() gin.HandlerFunc {
 		}
 		receipt.Created_at, _ = time.Parse(time.RFC3339, time.Now().Format(time.RFC3339))
 		receipt.Updated_at, _ = time.Parse(time.RFC3339, time.Now().Format(time.RFC3339))
-		receipt.Status = *helpers.StatusParser(receipt.Status).ToString()
+		receipt.Status = helpers.StatusParser(receipt.Status).ToString()
 		var insertedId string
 		//TODO: DO it in transaction
 		err = database.DB.QueryRowContext(ctx, `INSERT INTO receipts(company_id, 
