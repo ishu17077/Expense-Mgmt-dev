@@ -2,6 +2,7 @@ package helpers
 
 import (
 	"errors"
+	"fmt"
 	"log"
 	"time"
 
@@ -10,36 +11,52 @@ import (
 	"golang.org/x/net/context"
 )
 
-func ReceiptInitial(ctx *context.Context, receipt models.Receipt) error {
+func InitialReceiptRequests(ctx *context.Context, receipt models.Receipt) error {
 	//TODO: Redo Impl
+
 	res, err := database.DB.ExecContext(*ctx,
-		`INSERT INTO requests("to", status, receipt_id, company_id, step_id, created_at, updated_at)
-		WITH selected_chain AS (
-			  SELECT id FROM approval_chains
-			  WHERE company_id = $1
-			    AND $2 >= amount_min
-			    AND ($2 <= amount_max OR amount_max IS NULL)
-			  LIMIT 1
-			)
-			SELECT DISTINCT ON (emp.id)
-			    emp.id,        
-  			    'PENDING',   
-  			    $3,              
-  			    $1,              
-  			    asteps.id,     
-  			    NOW(),           
-  			    NOW()       	 
-			FROM
-			    approval_chains AS ac
-			    INNER JOIN approval_steps AS asteps ON ac.id = asteps.chain_id
-			    INNER JOIN approval_rules AS ar ON asteps.id = ar.step_id
-			    INNER JOIN step_approvers sa ON asteps.id = sa.step_id
-			    INNER JOIN employees emp ON ac.company_id = emp.company_id
-			                          AND ((sa.required_employee IS NULL AND emp.role = sa.required_role) OR sa.required_employee = emp.id)
-			WHERE
-			    ac.id = (SELECT id FROM selected_chain) AND ac.is_active = TRUE AND asteps.is_first_step = TRUE
-			ORDER BY
-			    emp.id, sa.is_mandatory DESC;`, receipt.Company_id, *receipt.Amount, receipt.ID)
+		`WITH selected_chain AS (
+		    SELECT id
+		    FROM approval_chains
+		    WHERE company_id = $1
+		      AND $2 >= amount_min
+		      AND ($2 <= amount_max OR amount_max IS NULL)
+		    LIMIT 1
+		),
+		first_step AS (
+		    SELECT asteps.id
+		    FROM approval_chains AS ac
+		    JOIN approval_steps AS asteps ON ac.id = asteps.chain_id
+		    WHERE ac.id = (SELECT id FROM selected_chain)
+		      AND ac.is_active = TRUE
+		      AND asteps.is_first_step = TRUE
+		    LIMIT 1
+		),
+		updated_receipt AS (
+		    UPDATE receipts
+		    SET step_id = (SELECT id FROM first_step)
+		    WHERE id = $3
+		)
+		INSERT INTO requests("to", status, receipt_id, company_id, step_id, created_at, updated_at)
+		SELECT DISTINCT ON (emp.id)
+		    emp.id,
+		    'PENDING',
+		    $3,
+		    $1,
+		    (SELECT id FROM first_step),
+		    NOW(),
+		    NOW()
+		FROM
+		    approval_chains AS ac
+		    INNER JOIN approval_steps AS asteps ON ac.id = asteps.chain_id
+		    INNER JOIN approval_rules AS ar ON asteps.id = ar.step_id
+		    INNER JOIN step_approvers sa ON asteps.id = sa.step_id
+		    INNER JOIN employees emp ON ac.company_id = emp.company_id
+		                          AND ((sa.required_employee IS NULL AND emp.role = sa.required_role) OR sa.required_employee = emp.id)
+		WHERE
+		    asteps.id = (SELECT id FROM first_step)
+		ORDER BY
+		    emp.id, sa.is_mandatory`, receipt.Company_id, *receipt.Amount, receipt.ID)
 
 	if err != nil {
 		return err
@@ -92,9 +109,10 @@ func OnRequestStateChange(receipt models.Receipt) error {
 	if err != nil {
 		return err
 	}
+
 	var pR uint16 = 0 //? Pending Requests
 	var aR uint16 = 0 //? Approved Requests
-	var rR uint16 = 0
+	var rR uint16 = 0 //? Rejected Requests
 	defer empSaReqRows.Close()
 	for empSaReqRows.Next() {
 		var isReqMandatory bool
@@ -113,6 +131,8 @@ func OnRequestStateChange(receipt models.Receipt) error {
 		}
 
 		if isReqMandatory && status == PENDING {
+			*receipt.Reason = "Approval awaited  for " + empName + ": " + empRole
+			database.DB.Exec("UPDATE receipts SET reason = $1 WHERE id = $2", *receipt.Reason, receipt.ID)
 			return nil
 		}
 
@@ -122,6 +142,9 @@ func OnRequestStateChange(receipt models.Receipt) error {
 			} else if apRules.Logical_operator == "AND" && status == REJECTED {
 				return onReceiptRejected(&ctx, receipt, &empName, &empRole)
 			} else if apRules.Logical_operator == "AND" && status == PENDING {
+				//! It could be awaited from team too
+				*receipt.Reason = "Approval awaited for " + empName + ": " + empRole
+				database.DB.Exec("UPDATE receipts SET reason = $1 WHERE id = $2", *receipt.Reason, receipt.ID)
 				return nil
 			}
 		}
@@ -137,10 +160,18 @@ func OnRequestStateChange(receipt models.Receipt) error {
 
 	}
 	var acceptance float32 = float32(aR / (aR + pR + rR) * 100.0)
-	if apRules.Required_percentage != nil && (*apRules.Required_percentage >= acceptance) || apRules.Required_count != nil && (*apRules.Required_count) <= aR {
+	var rejectance float32 = float32(rR / (aR + pR + rR) * 100.0)
+
+	if (apRules.Required_percentage != nil && *apRules.Required_percentage >= acceptance) || (apRules.Required_count != nil && *apRules.Required_count <= aR) {
 		return onStepAccepted(&ctx, receipt, apStep.Next_step_id)
 	}
 
+	if (apRules.Required_percentage != nil && 1-*apRules.Required_percentage <= rejectance) || (apRules.Required_count != nil && rR >= aR+pR+rR-*apRules.Required_count) {
+		return onReceiptRejected(&ctx, receipt, nil, nil)
+	}
+
+	*receipt.Reason = fmt.Sprintf("Approval rate: %.2f", acceptance)
+	database.DB.Exec("UPDATE receipts SET reason = $1 WHERE id = $2", *receipt.Reason, receipt.ID)
 	return nil
 }
 
@@ -155,7 +186,11 @@ func onReceiptRejected(ctx *context.Context, receipt models.Receipt, rejectedByN
 	if err != nil {
 		return err
 	}
-	_, err = txn.ExecContext(*ctx, "UPDATE receipts SET status = 'REJECTED', updated_at = NOW() WHERE ID = $1", receipt.ID)
+	var reason string = "Rejected in chain"
+	if rejectedByName != nil || rejectedByRole != nil {
+		reason = "Rejected by " + *rejectedByName + ": " + *rejectedByRole
+	}
+	_, err = txn.ExecContext(*ctx, "UPDATE receipts SET status = 'REJECTED', reason = $1, updated_at = NOW() WHERE ID = $2", reason, receipt.ID)
 	if err != nil {
 		return err
 	}
@@ -167,11 +202,41 @@ func onReceiptRejected(ctx *context.Context, receipt models.Receipt, rejectedByN
 }
 
 func onStepAccepted(ctx *context.Context, receipt models.Receipt, nextStepId *int) error {
-	// TODO: Handle Acceptance
+	if nextStepId == nil {
+		return onReceiptAccept(ctx, receipt)
+	}
+
+	return receiptNextStep(ctx, receipt, *nextStepId)
 }
 
-func goToNextStep(receipt models.Receipt, nextStepId *string) error {
-	//TODO: Impl
+func receiptNextStep(ctx *context.Context, receipt models.Receipt, nextStepId int) error {
+	_, err := database.DB.ExecContext(*ctx, `updated_receipt AS (
+		    UPDATE receipts
+		    SET step_id = $3
+		    WHERE id = $2
+		)
+		INSERT INTO requests("to", status, receipt_id, company_id, step_id, created_at, updated_at)
+		SELECT DISTINCT ON (emp.id)
+		    emp.id,
+		    'PENDING',
+		    $2,
+		    $1,
+		    $3,
+		    NOW(),
+		    NOW()
+		FROM
+		    approval_chains AS ac
+		    INNER JOIN approval_steps AS asteps ON ac.id = asteps.chain_id
+		    INNER JOIN approval_rules AS ar ON asteps.id = ar.step_id
+		    INNER JOIN step_approvers sa ON asteps.id = sa.step_id
+		    INNER JOIN employees emp ON ac.company_id = emp.company_id
+		                          AND ((sa.required_employee IS NULL AND emp.role = sa.required_role) OR sa.required_employee = emp.id)
+		WHERE
+		    asteps.id = (SELECT id FROM first_step)
+		ORDER BY
+		    emp.id, sa.is_mandatory`)
+
+	return err
 }
 
 func onReceiptAccept(ctx *context.Context, receipt models.Receipt) error {

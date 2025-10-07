@@ -105,7 +105,7 @@ func CreateReceipt() gin.HandlerFunc {
 			return
 		}
 		go func() {
-			if err := helpers.ReceiptInitial(&ctx, receipt); err != nil {
+			if err := helpers.InitialReceiptRequests(&ctx, receipt); err != nil {
 				c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to initialize request"})
 				return
 			}
