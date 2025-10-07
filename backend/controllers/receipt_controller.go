@@ -57,7 +57,7 @@ func GetReceipt() gin.HandlerFunc {
 			&receipt.Category, &receipt.Paid_by, &receipt.Remarks, &receipt.Amount, &receipt.Status,
 			&receipt.Currency_code, &receipt.Created_at, &receipt.Updated_at, &receipt.Is_approved); err != nil {
 			log.Printf("Invalid record at %s", receiptId)
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "Error parsing the records"})
+			// c.JSON(http.StatusInternalServerError, gin.H{"error": "Error parsing the records"})
 			return
 		}
 
@@ -104,11 +104,12 @@ func CreateReceipt() gin.HandlerFunc {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Error inserting item"})
 			return
 		}
-		if err := helpers.InitialRequest(&ctx, receipt); err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to initialize request"})
-			return
-		}
-
+		go func() {
+			if err := helpers.ReceiptInitial(&ctx, receipt); err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to initialize request"})
+				return
+			}
+		}()
 		c.JSON(http.StatusOK, gin.H{"insertedId": insertedId})
 	}
 }

@@ -33,6 +33,7 @@ const (
 	PENDING Status = iota
 	REJECTED
 	APPROVED
+	NOT_REQUIRED
 )
 
 var statusStrings = []string{
@@ -40,4 +41,5 @@ var statusStrings = []string{
 	"PENDING",
 	"REJECTED",
 	"APPROVED",
+	"NOT_REQUIRED",
 }

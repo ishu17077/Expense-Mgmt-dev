@@ -10,30 +10,25 @@ import (
 	"golang.org/x/net/context"
 )
 
-func InitialRequest(ctx *context.Context, receipt models.Receipt) error {
+func ReceiptInitial(ctx *context.Context, receipt models.Receipt) error {
 	//TODO: Redo Impl
-	rows, err := database.DB.QueryContext(*ctx,
-		`WITH selected_chain AS (
+	res, err := database.DB.ExecContext(*ctx,
+		`INSERT INTO requests("to", status, receipt_id, company_id, step_id, created_at, updated_at)
+		WITH selected_chain AS (
 			  SELECT id FROM approval_chains
 			  WHERE company_id = $1
 			    AND $2 >= amount_min
 			    AND ($2 <= amount_max OR amount_max IS NULL)
 			  LIMIT 1
 			)
-			SELECT DISTINCT ON (emp.id) -- This is the main change
-			    ac.id as chain_id,
-			    ac.chain_context as chain_context,
-			    asteps.id as step_id,
-			    asteps.description,
-			    ar.rule_type,
-			    ar.required_percentage,
-			    ar.required_count,
-			    ar.required_role,
-			    ar.logical_operator,
-			    sa.required_role AS role_to_send,
-			    sa.is_mandatory,
-			    emp.name AS emp_name,
-			    emp.id AS emp_id
+			SELECT DISTINCT ON (emp.id)
+			    emp.id,        
+  			    'PENDING',   
+  			    $3,              
+  			    $1,              
+  			    asteps.id,     
+  			    NOW(),           
+  			    NOW()       	 
 			FROM
 			    approval_chains AS ac
 			    INNER JOIN approval_steps AS asteps ON ac.id = asteps.chain_id
@@ -44,116 +39,94 @@ func InitialRequest(ctx *context.Context, receipt models.Receipt) error {
 			WHERE
 			    ac.id = (SELECT id FROM selected_chain) AND ac.is_active = TRUE AND asteps.is_first_step = TRUE
 			ORDER BY
-			    emp.id, sa.is_mandatory DESC;`, receipt.Company_id, *receipt.Amount)
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-	if rows.Next() == false {
-		return errors.New("No Approval Pipeline created")
-	}
-	nowTime, _ := time.Parse(time.RFC3339, time.Now().Format(time.RFC3339))
-
-	var requests []models.Request
-	for rows.Next() {
-		//* Future use if ncecessary
-		var chainId string
-		var chainContext *string
-		var stepId int
-		var description *string
-		var ruleType string
-		var requiredPercentage *float32
-		var requiredCount *int
-		var requiredRole *string
-		var logicalOperator string
-		var rolesToSend *string
-		var isMandatody bool
-		var empId string
-		var request models.Request
-
-		if err := rows.Scan(&chainId, &chainContext, &stepId, &description, &ruleType, &requiredPercentage, &requiredCount, &requiredRole, &logicalOperator, &rolesToSend, &isMandatody, &empId); err != nil {
-			log.Print(err.Error())
-			continue
-		}
-		request.Receipt_id = receipt.ID
-		request.Company_id = receipt.Company_id
-		request.To = &empId
-		request.Status = "PENDING"
-		request.Is_mandatory = isMandatody
-		request.Step_id = stepId
-		request.Created_at = nowTime
-		request.Updated_at = nowTime
-		requests = append(requests, request)
-	}
-	txn, err := database.DB.BeginTx(*ctx, nil)
+			    emp.id, sa.is_mandatory DESC;`, receipt.Company_id, *receipt.Amount, receipt.ID)
 
 	if err != nil {
-		log.Println("Error executing transaction for requests")
-		defer txn.Rollback()
 		return err
 	}
-
-	for _, request := range requests {
-		_, _ = txn.ExecContext(*ctx, "INSERT INTO requests(\"to\", status, receipt_id, company_id) VALUES($1, $2, $3, $4)", *request.To, request.Status, request.Receipt_id, request.Company_id)
-	}
-	if err = txn.Commit(); err != nil {
-		log.Print(err.Error())
-		return err
-	}
-	if requests == nil {
+	rowsAffected, err := res.RowsAffected()
+	if rowsAffected == 0 || err != nil {
 		return errors.New("No Approval Piepline Found")
 	}
 	return nil
 }
 
-// TODO: Impl
-func ReceiptNextStep(ctx *context.Context, receipt models.Receipt) error {
-
-	txn, err := database.DB.BeginTx(*ctx, nil)
-	if err != nil {
-		log.Printf("Failed to initialize transaction in receipt next step")
-	}
-
-	requestRows, _ := txn.QueryContext(*ctx, `SELECT * FROM requests WHERE company_id = $1 AND receipt_id = $3 AND step_id = $2`, receipt.ID, receipt.Company_id, receipt.Current_step_id)
-	apMixed := txn.QueryRowContext(*ctx, `SELECT  ac.*, ast.*, ar.* 
+func OnRequestStateChange(receipt models.Receipt) error {
+	var ctx, cancel = context.WithTimeout(context.Background(), 100*time.Second)
+	apMixed := database.DB.QueryRowContext(ctx, `SELECT  ac.*, ast.*, ar.* 
 	FROM approval_rules 
-	INNER JOIN public.approval_steps ast 
+	INNER JOIN approval_steps ast Current_step_id
 		ON ast.id = approval_rules.step_id 
 	INNER JOIN approval_chains ac 
 		ON ac.id = ast.chain_id 
-	INNER JOIN public.approval_rules ar
+	INNER JOIN approval_rules ar
 		ON ast.id = ar.step_id 
 	WHERE ast.id = $1 AND ac.is_active = TRUE`, receipt.Current_step_id)
-
-	if err := txn.Commit(); err != nil {
-		return err
+	defer cancel()
+	if apMixed.Err() != nil {
+		return apMixed.Err()
 	}
-
 	var apChain models.ApprovalChain
-	var apSteps models.ApprovalSteps
+	var apStep models.ApprovalSteps
 	var apRules models.ApprovalRules
-
 	if err := apMixed.Scan(&apChain.ID, &apChain.Company_id, &apChain.Chain_context, &apChain.Is_active,
 		&apChain.Updated_at, &apChain.Created_at, &apChain.Amount_min, &apChain.Amount_max,
-		&apSteps.ID, &apSteps.Chain_id, &apSteps.Is_first_step, &apSteps.Next_step_id,
-		&apSteps.Description, &apSteps.Updated_at, &apSteps.Created_at,
+		&apStep.ID, &apStep.Chain_id, &apStep.Is_first_step, &apStep.Next_step_id,
+		&apStep.Description, &apStep.Updated_at, &apStep.Created_at,
 		&apRules.ID, &apRules.Step_id, &apRules.Rule_type, &apRules.Required_percentage, &apRules.Required_count,
-		&apRules.Required_role, &apRules.Logical_operator, &apRules.Created_at, &apRules.Updated_at); err != nil {
+		&apRules.Logical_operator, &apRules.Created_at, &apRules.Updated_at); err != nil {
 		return err
 	}
+	empSaReqRows, err := database.DB.QueryContext(ctx, `SELECT DISTINCT ON (emp.id)  
+		sa.is_mandatory, 
+		sa.can_override,
+		r.status,
+		emp.name,
+		emp.role,
+		FROM step_approvers sa
+    		INNER JOIN employees emp ON sa.company_id = emp.company_id AND (emp.role = sa.required_role OR emp.id = sa.required_employee)
+    		INNER JOIN requests r ON r."to" = emp.id
+		WHERE sa.company_id = $1 AND sa.step_id = $2 AND receipt_id = $3`,
+		receipt.Company_id, receipt.Current_step_id, receipt.ID)
 
+	if err != nil {
+		return err
+	}
 	var pR uint16 = 0 //? Pending Requests
 	var aR uint16 = 0 //? Approved Requests
 	var rR uint16 = 0
-	var requests []models.Request
-	for requestRows.Next() {
-		var request models.Request
-		if err := requestRows.Scan(&request.ID, &request.To, &request.Status, &request.Receipt_id, &request.Created_at, &request.Updated_at); err != nil {
+	defer empSaReqRows.Close()
+	for empSaReqRows.Next() {
+		var isReqMandatory bool
+		var canOverride bool
+		var statusString string
+		var empName string
+		var empRole string
+		if err := empSaReqRows.Scan(&isReqMandatory, &canOverride, &statusString, &empName, &empRole); err != nil {
 			log.Print(err.Error())
 			continue
 		}
+		var status Status = StatusParser(statusString)
+
+		if isReqMandatory && status == REJECTED {
+			return onReceiptRejected(&ctx, receipt, &empName, &empRole)
+		}
+
+		if isReqMandatory && status == PENDING {
+			return nil
+		}
+
+		if canOverride {
+			if apRules.Logical_operator == "OR" && status == APPROVED {
+				return onStepAccepted(&ctx, receipt, apStep.Next_step_id)
+			} else if apRules.Logical_operator == "AND" && status == REJECTED {
+				return onReceiptRejected(&ctx, receipt, &empName, &empRole)
+			} else if apRules.Logical_operator == "AND" && status == PENDING {
+				return nil
+			}
+		}
 		//TODO: IMPL
-		switch StatusParser(request.Status) {
+		switch status {
 		case PENDING:
 			pR++
 		case REJECTED:
@@ -161,9 +134,64 @@ func ReceiptNextStep(ctx *context.Context, receipt models.Receipt) error {
 		case APPROVED:
 			aR++
 		}
-		requests = append(requests, request)
+
+	}
+	var acceptance float32 = float32(aR / (aR + pR + rR) * 100.0)
+	if apRules.Required_percentage != nil && (*apRules.Required_percentage >= acceptance) || apRules.Required_count != nil && (*apRules.Required_count) <= aR {
+		return onStepAccepted(&ctx, receipt, apStep.Next_step_id)
 	}
 
+	return nil
+}
+
+func onReceiptRejected(ctx *context.Context, receipt models.Receipt, rejectedByName *string, rejectedByRole *string) error {
+
+	txn, err := database.DB.BeginTx(*ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer txn.Rollback()
+	_, err = txn.ExecContext(*ctx, "UPDATE requests SET status = 'NOT_REQUIRED', updated_at = NOW() WHERE step_id = $1 AND status = 'PENDING'", receipt.Current_step_id)
+	if err != nil {
+		return err
+	}
+	_, err = txn.ExecContext(*ctx, "UPDATE receipts SET status = 'REJECTED', updated_at = NOW() WHERE ID = $1", receipt.ID)
+	if err != nil {
+		return err
+	}
+
+	if err := txn.Commit(); err != nil {
+		return err
+	}
+	return nil
+}
+
+func onStepAccepted(ctx *context.Context, receipt models.Receipt, nextStepId *int) error {
+	// TODO: Handle Acceptance
+}
+
+func goToNextStep(receipt models.Receipt, nextStepId *string) error {
+	//TODO: Impl
+}
+
+func onReceiptAccept(ctx *context.Context, receipt models.Receipt) error {
+	txn, err := database.DB.BeginTx(*ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer txn.Rollback()
+	_, err = txn.ExecContext(*ctx, "UPDATE requests SET status = 'NOT_REQUIRED', updated_at = NOW() WHERE step_id = $1 AND status = 'PENDING'", receipt.Current_step_id)
+	if err != nil {
+		return err
+	}
+	_, err = txn.ExecContext(*ctx, "UPDATE receipts SET status = 'APPROVED', updated_at = NOW() WHERE ID = $1", receipt.ID)
+	if err != nil {
+		return err
+	}
+
+	if err := txn.Commit(); err != nil {
+		return err
+	}
 	return nil
 }
 

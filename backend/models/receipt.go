@@ -14,6 +14,7 @@ type Receipt struct {
 	Current_step_id int        `json:"current_step_id"`
 	Status          string     `json:"status"`
 	Currency_code   *string    `json:"currency_code" validate:"required,len=3"`
+	Reaason         *string    `json:"reason"`
 	Is_approved     bool       `json:"is_approved"`
 	Created_at      time.Time  `json:"created_at"`
 	Updated_at      time.Time  `json:"updated_at"`

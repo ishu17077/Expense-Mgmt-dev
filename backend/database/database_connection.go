@@ -7,7 +7,7 @@ import (
 	_ "github.com/lib/pq"
 )
 
-func DBInstance() *sql.DB {
+func dBInstance() *sql.DB {
 	db, err := sql.Open("postgres", constants.DB_URL)
 	if err != nil {
 		panic(err)
@@ -16,4 +16,4 @@ func DBInstance() *sql.DB {
 	return db
 }
 
-var DB *sql.DB = DBInstance()
+var DB *sql.DB = dBInstance()
