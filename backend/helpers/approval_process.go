@@ -225,16 +225,15 @@ func receiptNextStep(ctx *context.Context, receipt models.Receipt, nextStepId in
 		    NOW(),
 		    NOW()
 		FROM
-		    approval_chains AS ac
-		    INNER JOIN approval_steps AS asteps ON ac.id = asteps.chain_id
-		    INNER JOIN approval_rules AS ar ON asteps.id = ar.step_id
+		    approval_steps AS asteps
+		    INNER JOIN approval_rules AS ar ON ar.step_id = $3
 		    INNER JOIN step_approvers sa ON asteps.id = sa.step_id
-		    INNER JOIN employees emp ON ac.company_id = emp.company_id
+		    INNER JOIN employees emp ON asteps.company_id = emp.company_id
 		                          AND ((sa.required_employee IS NULL AND emp.role = sa.required_role) OR sa.required_employee = emp.id)
 		WHERE
-		    asteps.id = (SELECT id FROM first_step)
+		    asteps.id = $3
 		ORDER BY
-		    emp.id, sa.is_mandatory`)
+		    emp.id, sa.is_mandatory`, receipt.Company_id, receipt.ID, nextStepId)
 
 	return err
 }
