@@ -202,6 +202,10 @@ func onReceiptRejected(ctx *context.Context, receipt models.Receipt, rejectedByN
 }
 
 func onStepAccepted(ctx *context.Context, receipt models.Receipt, nextStepId *int) error {
+	_, err := database.DB.ExecContext(*ctx, "UPDATE requests SET status = 'NOT_REQUIRED', updated_at = NOW() WHERE step_id = $1 AND status = 'PENDING'", receipt.Current_step_id)
+	if err != nil {
+		return err
+	}
 	if nextStepId == nil {
 		return onReceiptAccept(ctx, receipt)
 	}
