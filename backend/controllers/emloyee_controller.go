@@ -22,11 +22,11 @@ const companyId = ""
 func GetEmployee() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		//TODO: Impl
+		//TODO: Impl access levels
 		// employeeId := c.GetString("employee_id")
 		// companyId := c.GetString("company_id")
 
-		row := database.DB.QueryRowContext(ctx, "SELECT * FROM employees WHERE company_id = $1 AND employee_id = $2", companyId, employee_id)
+		row := database.DB.QueryRowContext(ctx, "SELECT * FROM employees -- WHERE company_id = $1 AND employee_id = $2", companyId, employee_id)
 		defer cancel()
 		if row.Err() != nil {
 			log.Print(row.Err().Error())
@@ -47,7 +47,6 @@ func GetEmployee() gin.HandlerFunc {
 func GetEmployees() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-
 		//TODO: Impl Do access according to users access level
 		rows, err := database.DB.QueryContext(ctx, "SELECT * FROM employees WHERE company_id = $1", companyId)
 		defer cancel()

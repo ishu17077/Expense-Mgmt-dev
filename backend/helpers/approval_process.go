@@ -11,10 +11,12 @@ import (
 	"golang.org/x/net/context"
 )
 
-func InitialReceiptRequests(ctx *context.Context, receipt models.Receipt) error {
+func InitialReceiptRequests(receipt models.Receipt) error {
 	//TODO: Redo Impl
 
-	res, err := database.DB.ExecContext(*ctx,
+	var ctx, cancel = context.WithTimeout(context.Background(), 30*time.Second)
+
+	res, err := database.DB.ExecContext(ctx,
 		`WITH selected_chain AS (
 		    SELECT id
 		    FROM approval_chains
@@ -57,7 +59,7 @@ func InitialReceiptRequests(ctx *context.Context, receipt models.Receipt) error 
 		    asteps.id = (SELECT id FROM first_step)
 		ORDER BY
 		    emp.id, sa.is_mandatory`, receipt.Company_id, *receipt.Amount, receipt.ID)
-
+	defer cancel()
 	if err != nil {
 		return err
 	}
@@ -105,15 +107,15 @@ func OnRequestStateChange(receipt models.Receipt) error {
     		INNER JOIN requests r ON r."to" = emp.id
 		WHERE sa.company_id = $1 AND sa.step_id = $2 AND receipt_id = $3`,
 		receipt.Company_id, receipt.Current_step_id, receipt.ID)
-
 	if err != nil {
 		return err
 	}
+	defer empSaReqRows.Close()
 
 	var pR uint16 = 0 //? Pending Requests
 	var aR uint16 = 0 //? Approved Requests
 	var rR uint16 = 0 //? Rejected Requests
-	defer empSaReqRows.Close()
+
 	for empSaReqRows.Next() {
 		var isReqMandatory bool
 		var canOverride bool
@@ -156,6 +158,8 @@ func OnRequestStateChange(receipt models.Receipt) error {
 			rR++
 		case APPROVED:
 			aR++
+		case NOT_REQUIRED:
+			continue
 		}
 
 	}
@@ -166,7 +170,7 @@ func OnRequestStateChange(receipt models.Receipt) error {
 		return onStepAccepted(&ctx, receipt, apStep.Next_step_id)
 	}
 
-	if (apRules.Required_percentage != nil && 1-*apRules.Required_percentage <= rejectance) || (apRules.Required_count != nil && rR >= aR+pR+rR-*apRules.Required_count) {
+	if (apRules.Required_percentage != nil && 100-*apRules.Required_percentage <= rejectance) || (apRules.Required_count != nil && rR >= aR+pR+rR-*apRules.Required_count) {
 		return onReceiptRejected(&ctx, receipt, nil, nil)
 	}
 
@@ -187,7 +191,7 @@ func onReceiptRejected(ctx *context.Context, receipt models.Receipt, rejectedByN
 		return err
 	}
 	var reason string = "Rejected in chain"
-	if rejectedByName != nil || rejectedByRole != nil {
+	if rejectedByName != nil && rejectedByRole != nil {
 		reason = "Rejected by " + *rejectedByName + ": " + *rejectedByRole
 	}
 	_, err = txn.ExecContext(*ctx, "UPDATE receipts SET status = 'REJECTED', reason = $1, updated_at = NOW() WHERE ID = $2", reason, receipt.ID)
@@ -248,10 +252,6 @@ func onReceiptAccept(ctx *context.Context, receipt models.Receipt) error {
 		return err
 	}
 	defer txn.Rollback()
-	_, err = txn.ExecContext(*ctx, "UPDATE requests SET status = 'NOT_REQUIRED', updated_at = NOW() WHERE step_id = $1 AND status = 'PENDING'", receipt.Current_step_id)
-	if err != nil {
-		return err
-	}
 	_, err = txn.ExecContext(*ctx, "UPDATE receipts SET status = 'APPROVED', updated_at = NOW() WHERE ID = $1", receipt.ID)
 	if err != nil {
 		return err

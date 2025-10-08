@@ -9,5 +9,5 @@ func ReceiptRoutes(incomingRoutes *gin.Engine) {
 	incomingRoutes.GET("/receipts", controllers.GetReceipts())
 	incomingRoutes.GET("/receipts/:receipt_id", controllers.GetReceipt())
 	incomingRoutes.POST("/receipts", controllers.CreateReceipt())
-
+	
 }

@@ -93,23 +93,22 @@ func CreateReceipt() gin.HandlerFunc {
 		receipt.Created_at, _ = time.Parse(time.RFC3339, time.Now().Format(time.RFC3339))
 		receipt.Updated_at, _ = time.Parse(time.RFC3339, time.Now().Format(time.RFC3339))
 		receipt.Status = helpers.StatusParser(receipt.Status).ToString()
-		var insertedId string
 		//TODO: DO it in transaction
 		err = database.DB.QueryRowContext(ctx, `INSERT INTO receipts(company_id, 
 		from, time, category, paid_by, remarks, amount, status, currency_code, created_at, updated_at, is_approved) 
 		VALUES($1,$2,$3,$4,$5,$6,$7,$8, $9, $10, $11, $12) RETURNING id`,
 			receipt.Company_id, receipt.From, receipt.Time, receipt.Category, receipt.Paid_by, receipt.Remarks, receipt.Amount, receipt.Status,
-			*receipt.Currency_code, receipt.Created_at, receipt.Updated_at, receipt.Is_approved).Scan(&insertedId)
+			*receipt.Currency_code, receipt.Created_at, receipt.Updated_at, receipt.Is_approved).Scan(&receipt.ID)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Error inserting item"})
 			return
 		}
-		go func() {
-			if err := helpers.InitialReceiptRequests(&ctx, receipt); err != nil {
+		go func(receipt models.Receipt) {
+			if err := helpers.InitialReceiptRequests(receipt); err != nil {
 				c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to initialize request"})
 				return
 			}
-		}()
-		c.JSON(http.StatusOK, gin.H{"insertedId": insertedId})
+		}(receipt)
+		c.JSON(http.StatusOK, gin.H{"insertedId": receipt.ID})
 	}
 }
