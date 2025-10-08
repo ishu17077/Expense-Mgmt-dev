@@ -82,7 +82,7 @@ func UpdateRequestStatus() gin.HandlerFunc {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "Status Bad Request!"})
 			return
 		}
-
+		request.Status = helpers.StatusParser(request.Status).ToString()
 		res := database.DB.QueryRowContext(ctx, `WITH updated_request AS 
 		( UPDATE requests SET status = $1 WHERE id = $2 RETURNING receipt_id )
     		SELECT  * FROM receipts WHERE id = (SELECT receipt_id FROM updated_request);`, request.Status, requestId)
