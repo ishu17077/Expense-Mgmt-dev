@@ -1,4 +1,7 @@
-enum Role { }
+// enum Role { 
+//     admin = "ADMIN", 
+
+// }
 
 
 export default class Employee {
@@ -13,6 +16,7 @@ export default class Employee {
         public readonly user_id: string,
         public readonly created_at: Date,
         public readonly updated_at: Date,
+        //
     ) { }
 
     public toJSON(): Map<string, any> {

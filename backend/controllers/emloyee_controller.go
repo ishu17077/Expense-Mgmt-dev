@@ -16,17 +16,17 @@ import (
 var validate *validator.Validate = validator.New()
 
 // @ishu17077 @depricated This should be changed
-const employee_id = ""
+const employeeId = ""
 const companyId = ""
 
 func GetEmployee() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		//TODO: Impl access levels
-		// employeeId := c.GetString("employee_id")
-		// companyId := c.GetString("company_id")
+		employeeId := c.GetString("employee_id")
+		companyId := c.GetString("company_id")
 
-		row := database.DB.QueryRowContext(ctx, "SELECT * FROM employees -- WHERE company_id = $1 AND employee_id = $2", companyId, employee_id)
+		row := database.DB.QueryRowContext(ctx, "SELECT * FROM employees INNER JOIN ON companies.id = employees.company_id WHERE company_id = $1 AND employee_id = $2", companyId, employeeId)
 		defer cancel()
 		if row.Err() != nil {
 			log.Print(row.Err().Error())
@@ -34,7 +34,10 @@ func GetEmployee() gin.HandlerFunc {
 			return
 		}
 		var employee models.Employee
-		if err := row.Scan(&employee.ID, &employee.Name, &employee.Email, nil, &employee.Company_id, &employee.Designation, &employee.Role); err != nil {
+		var company models.Company
+		if err := row.Scan(&employee.ID, &employee.Name, &employee.Email, &employee.Company_id, &employee.Designation,
+			&employee.Role, &employee.Updated_at, &employee.Created_at, &employee.User_id, &company.ID, &company.Name,
+			&company.Address, &company.Currency_code, &company.Created_at, &company.Updated_at, &company.Is_active); err != nil {
 			log.Print(err.Error())
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Internal Server error"})
 			return
@@ -48,6 +51,7 @@ func GetEmployees() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		//TODO: Impl Do access according to users access level
+		companyId := c.GetString("company_id")
 		rows, err := database.DB.QueryContext(ctx, "SELECT * FROM employees WHERE company_id = $1", companyId)
 		defer cancel()
 		if err != nil {
@@ -74,8 +78,15 @@ func GetEmployees() gin.HandlerFunc {
 func CreateEmployee() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		var employee models.Employee
+		companyId := c.GetString("company_id")
+		role := helpers.RoleParser(c.GetString("role"))
 		defer cancel()
+		if role != helpers.ADMIN {
+			c.JSON(http.StatusForbidden, gin.H{"error": "You must be an admin to make changes"})
+			return
+		}
+		var employee models.Employee
+
 		if err := c.BindJSON(&employee); err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "Bad Request"})
 			return
@@ -84,6 +95,10 @@ func CreateEmployee() gin.HandlerFunc {
 			c.JSON(http.StatusBadRequest, gin.H{"error": validationErr.Error()})
 			return
 		}
+		if helpers.RoleParser(*employee.Role) == helpers.ADMIN {
+			c.JSON(http.StatusNotAcceptable, gin.H{"error": "Cannot have more than one admins"})
+		}
+
 		//! May introduce initialization to employee if unknown type is provided
 		employee.Role = helpers.RoleParser(*employee.Role).ToString()
 		employee.Created_at, _ = time.Parse(time.RFC3339, time.Now().Format(time.RFC3339))
@@ -92,7 +107,7 @@ func CreateEmployee() gin.HandlerFunc {
 		var insertedId string
 		err := database.DB.QueryRowContext(ctx, `INSERT INTO employees(name, email, company_id, designation, access_level, created_at, updated_at) 
 		VALUES($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-			*employee.Name, *employee.Email, *employee.Company_id, *employee.Designation, *employee.Role, employee.Created_at, employee.Updated_at).Scan(&insertedId)
+			*employee.Name, *employee.Email, companyId, *employee.Designation, *employee.Role, employee.Created_at, employee.Updated_at).Scan(&insertedId)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Internal server error"})
 			return
